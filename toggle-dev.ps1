@@ -1,18 +1,20 @@
-# 讀取 .env 檔案
+param(
+    [Parameter(Mandatory=$false)]
+    [string]$Environment
+)
+
+# Read the .env file
 $envFile = Join-Path $PSScriptRoot ".env"
 
 if (-not (Test-Path $envFile)) {
     Write-Host "[ERROR] .env file not found!" -ForegroundColor Red
-    Write-Host "Please create a .env file with the following content:" -ForegroundColor Yellow
+    Write-Host "Please create a .env file based on .env.example"
     Write-Host ""
-    Write-Host "DEV_DOMAIN=your-domain.net"
-    Write-Host ""
-    Write-Host "Press any key to exit..."
-    $null = $Host.UI.RawUI.ReadKey("NoEcho,IncludeKeyDown")
+    Read-Host "Press Enter to exit"
     exit 1
 }
 
-# 解析 .env 檔案
+# Parse the .env file
 $config = @{}
 Get-Content $envFile | ForEach-Object {
     if ($_ -match '^\s*([^#][^=]*?)\s*=\s*(.+?)\s*$') {
@@ -20,62 +22,173 @@ Get-Content $envFile | ForEach-Object {
     }
 }
 
-# 取得域名設定
-$devDomain = $config['DEV_DOMAIN']
+# Automatically detect all environments (look for *_DOMAINS settings)
+$availableEnvironments = @()
+foreach ($key in $config.Keys) {
+    if ($key -match '^(.+)_DOMAINS$') {
+        $envName = $matches[1].ToLower()
+        $availableEnvironments += $envName
+    }
+}
 
-if ([string]::IsNullOrWhiteSpace($devDomain)) {
-    Write-Host "[ERROR] DEV_DOMAIN not found in .env file!" -ForegroundColor Red
-    Write-Host "Press any key to exit..."
-    $null = $Host.UI.RawUI.ReadKey("NoEcho,IncludeKeyDown")
+# Sort environment names (order: dev, stage, prod)
+$envOrder = @('dev', 'stage', 'prod')
+$sortedEnvironments = $availableEnvironments | Sort-Object {
+    $index = $envOrder.IndexOf($_)
+    if ($index -ge 0) { $index } else { 999 }
+}
+
+if ($sortedEnvironments.Count -eq 0) {
+    Write-Host "[ERROR] No environment found in .env file!" -ForegroundColor Red
+    Write-Host "Please add environment settings like DEV_DOMAINS, STAGE_DOMAINS, etc."
+    Write-Host ""
+    Read-Host "Press Enter to exit"
     exit 1
 }
 
-# 主邏輯
+# If no environment parameter is provided, display a dynamic menu
+if (-not $Environment) {
+    Write-Host "========================================"
+    Write-Host "   Dev Environment Toggle Script"
+    Write-Host "========================================"
+    Write-Host ""
+    Write-Host "Available environments:"
+    
+    $menuIndex = 1
+    $menuMap = @{}
+    
+    foreach ($env in $sortedEnvironments) {
+        Write-Host "  $menuIndex. $($env.ToUpper())"
+        $menuMap[$menuIndex.ToString()] = $env
+        $menuIndex++
+    }
+    
+    Write-Host "  Q. Quit"
+    Write-Host ""
+    
+    $choice = Read-Host "Enter your choice (1-$($sortedEnvironments.Count), Q)"
+    
+    if ($choice.ToUpper() -eq 'Q') {
+        exit 0
+    }
+    
+    if ($menuMap.ContainsKey($choice)) {
+        $Environment = $menuMap[$choice]
+    } else {
+        Write-Host "[ERROR] Invalid choice!" -ForegroundColor Red
+        Read-Host "Press Enter to exit"
+        exit 1
+    }
+    
+    Write-Host ""
+}
+
+# Validate whether the selected environment exists
+$Environment = $Environment.ToLower()
+if ($Environment -notin $sortedEnvironments) {
+    Write-Host "[ERROR] Environment '$Environment' not found in .env file!" -ForegroundColor Red
+    Write-Host "Available environments: $($sortedEnvironments -join ', ')"
+    Write-Host ""
+    Read-Host "Press Enter to exit"
+    exit 1
+}
+
+# Retrieve the domain settings for the corresponding environment
+$envKey = "${Environment}_DOMAINS".ToUpper()
+$domainsStr = $config[$envKey]
+
+if ([string]::IsNullOrWhiteSpace($domainsStr)) {
+    Write-Host "[ERROR] $envKey is empty in .env file!" -ForegroundColor Red
+    Read-Host "Press Enter to exit"
+    exit 1
+}
+
+$domains = $domainsStr -split ',' | ForEach-Object { $_.Trim() } | Where-Object { $_ -ne '' }
+
+if ($domains.Count -eq 0) {
+    Write-Host "[ERROR] No domains found for $envKey!" -ForegroundColor Red
+    Read-Host "Press Enter to exit"
+    exit 1
+}
+
+# Main logic
 $hostsPath = "C:\Windows\System32\drivers\etc\hosts"
 $content = Get-Content $hostsPath
 
 Write-Host "========================================"
-Write-Host "   Dev Environment Toggle Script"
+Write-Host "   Environment: $($Environment.ToUpper())" -ForegroundColor Cyan
 Write-Host "========================================"
-Write-Host "Domain: $devDomain" -ForegroundColor Cyan
+Write-Host "Domains: $($domains -join ', ')"
 Write-Host ""
 
-# 使用變數進行匹配
-$commentedPattern = "# 127\.0\.0\.1 $([regex]::Escape($devDomain))"
-$enabledPattern = "^127\.0\.0\.1 $([regex]::Escape($devDomain))"
+$allEnabled = $true
+$allDisabled = $true
 
-$hasCommented = $content -match $commentedPattern
-$hasEnabled = $content -match $enabledPattern
+# Check the status of all domains
+foreach ($domain in $domains) {
+    $commentedPattern = "# 127\.0\.0\.1 $([regex]::Escape($domain))"
+    $enabledPattern = "^127\.0\.0\.1 $([regex]::Escape($domain))"
+    
+    $hasCommented = $content -match $commentedPattern
+    $hasEnabled = $content -match $enabledPattern
+    
+    if (-not $hasEnabled) { $allEnabled = $false }
+    if (-not $hasCommented) { $allDisabled = $false }
+}
 
-if ($hasCommented) {
-    Write-Host "Current Status: [OFF] Disabled"
+# Determine actions and execute
+if ($allDisabled) {
+    Write-Host "Current Status: [OFF] All Disabled"
     Write-Host "Action: Enabling..."
     Write-Host ""
     
-    $newContent = $content -replace $commentedPattern, "127.0.0.1 $devDomain"
-    $newContent | Out-File -FilePath $hostsPath -Encoding ASCII -Force
+    foreach ($domain in $domains) {
+        $commentedPattern = "# 127\.0\.0\.1 $([regex]::Escape($domain))"
+        if ($content -match $commentedPattern) {
+            $content = $content -replace $commentedPattern, "127.0.0.1 $domain"
+        } else {
+            # If not present, add as active
+            $content += "127.0.0.1 $domain"
+        }
+    }
     
-    Write-Host "[SUCCESS] Dev environment is now ENABLED" -ForegroundColor Green
-} 
-elseif ($hasEnabled) {
-    Write-Host "Current Status: [ON] Enabled"
+    $content | Out-File -FilePath $hostsPath -Encoding ASCII -Force
+    Write-Host "[SUCCESS] $($Environment.ToUpper()) environment is now ENABLED" -ForegroundColor Green
+    
+} elseif ($allEnabled) {
+    Write-Host "Current Status: [ON] All Enabled"
     Write-Host "Action: Disabling..."
     Write-Host ""
     
-    $newContent = $content -replace $enabledPattern, "# 127.0.0.1 $devDomain"
-    $newContent | Out-File -FilePath $hostsPath -Encoding ASCII -Force
+    foreach ($domain in $domains) {
+        $enabledPattern = "^127\.0\.0\.1 $([regex]::Escape($domain))"
+        $content = $content -replace $enabledPattern, "# 127.0.0.1 $domain"
+    }
     
-    Write-Host "[SUCCESS] Dev environment is now DISABLED" -ForegroundColor Yellow
-} 
-else {
-    Write-Host "[INFO] Entry not found. Adding new entry (disabled by default)..."
+    $content | Out-File -FilePath $hostsPath -Encoding ASCII -Force
+    Write-Host "[SUCCESS] $($Environment.ToUpper()) environment is now DISABLED" -ForegroundColor Yellow
+    
+} else {
+    Write-Host "Current Status: [MIXED]"
+    Write-Host "Action: Enabling all..."
     Write-Host ""
     
-    $content += "# 127.0.0.1 $devDomain"
-    $content | Out-File -FilePath $hostsPath -Encoding ASCII -Force
+    foreach ($domain in $domains) {
+        $commentedPattern = "# 127\.0\.0\.1 $([regex]::Escape($domain))"
+        $enabledPattern = "^127\.0\.0\.1 $([regex]::Escape($domain))"
+        
+        $hasCommented = $content -match $commentedPattern
+        $hasEnabled = $content -match $enabledPattern
+        
+        if ($hasCommented) {
+            $content = $content -replace $commentedPattern, "127.0.0.1 $domain"
+        } elseif (-not $hasEnabled) {
+            $content += "127.0.0.1 $domain"
+        }
+    }
     
-    Write-Host "[SUCCESS] Entry added to hosts file (disabled)" -ForegroundColor Green
-    Write-Host "Run this script again to enable it."
+    $content | Out-File -FilePath $hostsPath -Encoding ASCII -Force
+    Write-Host "[SUCCESS] $($Environment.ToUpper()) environment is now ENABLED" -ForegroundColor Green
 }
 
 Write-Host ""
