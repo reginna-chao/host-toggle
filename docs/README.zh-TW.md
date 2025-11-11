@@ -1,6 +1,8 @@
 # 開發環境切換工具
 
-快速切換開發環境 hosts 設定的工具，讓你不用每次都手動編輯 `C:\Windows\System32\drivers\etc\hosts` 檔案。
+跨平台的開發環境 hosts 設定切換工具，讓你不用每次都手動編輯 hosts 檔案。
+
+**支援平台：** Windows、macOS、Linux
 
 ## 🌐 各語系說明
 
@@ -24,21 +26,26 @@
 
 ```bash
 # 複製範例設定檔
-copy .env.example .env
+copy .env.example .env    # Windows
+cp .env.example .env      # Mac/Linux
 
 # 編輯 .env 並填入實際的域名
-notepad .env
+notepad .env              # Windows
+nano .env                 # Mac/Linux
 ```
 
 ### 2. 使用方式
 
+#### Windows 使用者
+
 **方法一：互動式選單（推薦）**
-- 雙擊 `toggle-env.bat`
+- 右鍵點擊 `toggle-env.bat` → 以系統管理員身分執行
 - 從選單中選擇你的環境
 - 完成！
 
 **方法二：命令列參數**
-```bash
+```cmd
+# 以系統管理員身分執行
 toggle-env.bat dev
 toggle-env.bat stage
 toggle-env.bat prod
@@ -62,6 +69,34 @@ C:\path\to\toggle-env.bat prod
 ```
 
 設定完成後，只要**雙擊捷徑**就能快速切換環境！
+
+#### Mac / Linux 使用者
+
+**方法一：互動式選單（推薦）**
+```bash
+# 第一次使用需要給予執行權限
+chmod +x toggle-env.sh
+
+# 使用 sudo 執行
+sudo ./toggle-env.sh
+```
+
+**方法二：命令列參數**
+```bash
+sudo ./toggle-env.sh dev
+sudo ./toggle-env.sh stage
+sudo ./toggle-env.sh prod
+```
+
+**方法三：全域安裝（可選）**
+```bash
+# 複製到系統路徑，可以在任何地方使用
+sudo cp toggle-env.sh /usr/local/bin/toggle-env
+sudo chmod +x /usr/local/bin/toggle-env
+
+# 現在可以在任何地方使用
+sudo toggle-env dev
+```
 
 ## 設定說明
 
@@ -107,13 +142,17 @@ PROD_DOMAINS=example.net
 ## 檔案結構
 
 ```
-your-project/
-├── toggle-env.bat       # 批次檔，用來啟動 PowerShell 腳本
-├── toggle-env.ps1       # 主要邏輯腳本
+hosts-toggle/
+├── toggle-env.bat       # Windows：批次檔，用來啟動 PowerShell 腳本
+├── toggle-env.ps1       # Windows：主要邏輯腳本
+├── toggle-env.sh        # Mac/Linux：適用於 Unix-like 系統的 Bash 腳本
 ├── .env                 # 你的實際設定（不進 git）
 ├── .env.example         # 設定範本（進 git）
 ├── .gitignore           # Git 忽略檔案
-└── README.md            # 說明文件
+├── LICENSE              # MIT 授權條款
+├── README.md            # 說明文件（英文）
+└── docs/
+    └── README.zh-TW.md  # 說明文件（繁體中文）
 ```
 
 ## 執行結果範例
@@ -210,9 +249,20 @@ Action: Disabling...
 
 ## 系統需求
 
+### Windows
 - Windows 10/11
 - PowerShell 5.0 或更新版本（Windows 10/11 內建）
 - 系統管理員權限
+
+### Mac
+- macOS 10.10 或更新版本
+- Bash shell（內建）
+- sudo 權限
+
+### Linux
+- 任何現代 Linux 發行版
+- Bash shell（內建）
+- sudo 權限
 
 ## 授權條款
 

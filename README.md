@@ -1,6 +1,8 @@
 # Dev Environment Toggle Script
 
-A simple tool to quickly toggle development environment hosts settings without manually editing `C:\Windows\System32\drivers\etc\hosts` file every time.
+A cross-platform tool to quickly toggle development environment hosts settings without manually editing the hosts file every time.
+
+**Supported Platforms:** Windows, macOS, Linux
 
 ## 🌐 Languages
 
@@ -24,21 +26,26 @@ A simple tool to quickly toggle development environment hosts settings without m
 
 ```bash
 # Copy the example configuration file
-copy .env.example .env
+copy .env.example .env    # Windows
+cp .env.example .env      # Mac/Linux
 
 # Edit .env and fill in your actual domains
-notepad .env
+notepad .env              # Windows
+nano .env                 # Mac/Linux
 ```
 
 ### 2. Usage
 
+#### For Windows
+
 **Method 1: Interactive Menu (Recommended)**
-- Double-click `toggle-env.bat`
+- Right-click `toggle-env.bat` → Run as administrator
 - Select your environment from the menu
 - Done!
 
 **Method 2: Command Line Parameters**
-```bash
+```cmd
+# Run as administrator
 toggle-env.bat dev
 toggle-env.bat stage
 toggle-env.bat prod
@@ -62,6 +69,34 @@ C:\path\to\toggle-env.bat prod
 ```
 
 After setup, just **double-click the shortcut** to quickly toggle your environment!
+
+#### For Mac / Linux
+
+**Method 1: Interactive Menu (Recommended)**
+```bash
+# Make script executable (first time only)
+chmod +x toggle-env.sh
+
+# Run with sudo
+sudo ./toggle-env.sh
+```
+
+**Method 2: Command Line Parameters**
+```bash
+sudo ./toggle-env.sh dev
+sudo ./toggle-env.sh stage
+sudo ./toggle-env.sh prod
+```
+
+**Method 3: Install Globally (Optional)**
+```bash
+# Copy to /usr/local/bin for system-wide access
+sudo cp toggle-env.sh /usr/local/bin/toggle-env
+sudo chmod +x /usr/local/bin/toggle-env
+
+# Now you can use it from anywhere
+sudo toggle-env dev
+```
 
 ## Configuration
 
@@ -107,13 +142,17 @@ The script toggles entries in your hosts file:
 ## File Structure
 
 ```
-your-project/
-├── toggle-env.bat       # Batch file to launch PowerShell script
-├── toggle-env.ps1       # Main logic script
+hosts-toggle/
+├── toggle-env.bat       # Windows: Batch file to launch PowerShell script
+├── toggle-env.ps1       # Windows: Main logic script
+├── toggle-env.sh        # Mac/Linux: Bash script for Unix-like systems
 ├── .env                 # Your actual configuration (not in git)
 ├── .env.example         # Configuration template (in git)
 ├── .gitignore           # Git ignore file
-└── README.md            # This file
+├── LICENSE              # MIT License
+├── README.md            # Documentation (English)
+└── docs/
+    └── README.zh-TW.md  # Documentation (Traditional Chinese)
 ```
 
 ## Example Output
@@ -210,9 +249,20 @@ The repository is configured to keep configuration private:
 
 ## System Requirements
 
+### Windows
 - Windows 10/11
 - PowerShell 5.0 or later (built-in with Windows 10/11)
 - Administrator privileges
+
+### Mac
+- macOS 10.10 or later
+- Bash shell (built-in)
+- sudo privileges
+
+### Linux
+- Any modern Linux distribution
+- Bash shell (built-in)
+- sudo privileges
 
 ## License
 

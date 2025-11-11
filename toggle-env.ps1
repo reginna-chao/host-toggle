@@ -3,7 +3,7 @@ param(
     [string]$Environment
 )
 
-# Read the .env file
+# Read .env file
 $envFile = Join-Path $PSScriptRoot ".env"
 
 if (-not (Test-Path $envFile)) {
@@ -14,7 +14,7 @@ if (-not (Test-Path $envFile)) {
     exit 1
 }
 
-# Parse the .env file
+# Parse .env file
 $config = @{}
 Get-Content $envFile | ForEach-Object {
     if ($_ -match '^\s*([^#][^=]*?)\s*=\s*(.+?)\s*$') {
@@ -31,7 +31,7 @@ foreach ($key in $config.Keys) {
     }
 }
 
-# Sort environment names (order: dev, stage, prod)
+# Sort environments (prioritize dev, stage, prod)
 $envOrder = @('dev', 'stage', 'prod')
 $sortedEnvironments = $availableEnvironments | Sort-Object {
     $index = $envOrder.IndexOf($_)
@@ -46,7 +46,7 @@ if ($sortedEnvironments.Count -eq 0) {
     exit 1
 }
 
-# If no environment parameter is provided, display a dynamic menu
+# If no environment parameter provided, show interactive menu
 if (-not $Environment) {
     Write-Host "========================================"
     Write-Host "   Dev Environment Toggle Script"
@@ -83,7 +83,7 @@ if (-not $Environment) {
     Write-Host ""
 }
 
-# Validate whether the selected environment exists
+# Validate if selected environment exists
 $Environment = $Environment.ToLower()
 if ($Environment -notin $sortedEnvironments) {
     Write-Host "[ERROR] Environment '$Environment' not found in .env file!" -ForegroundColor Red
@@ -93,7 +93,7 @@ if ($Environment -notin $sortedEnvironments) {
     exit 1
 }
 
-# Retrieve the domain settings for the corresponding environment
+# Get domain configuration for the selected environment
 $envKey = "${Environment}_DOMAINS".ToUpper()
 $domainsStr = $config[$envKey]
 
@@ -103,10 +103,11 @@ if ([string]::IsNullOrWhiteSpace($domainsStr)) {
     exit 1
 }
 
+# Split domains by comma and trim whitespace
 $domains = $domainsStr -split ',' | ForEach-Object { $_.Trim() } | Where-Object { $_ -ne '' }
 
 if ($domains.Count -eq 0) {
-    Write-Host "[ERROR] No domains found for $envKey!" -ForegroundColor Red
+    Write-Host "[ERROR] No valid domains found for $envKey!" -ForegroundColor Red
     Read-Host "Press Enter to exit"
     exit 1
 }
@@ -121,10 +122,10 @@ Write-Host "========================================"
 Write-Host "Domains: $($domains -join ', ')"
 Write-Host ""
 
+# Check current status of all domains
 $allEnabled = $true
 $allDisabled = $true
 
-# Check the status of all domains
 foreach ($domain in $domains) {
     $commentedPattern = "# 127\.0\.0\.1 $([regex]::Escape($domain))"
     $enabledPattern = "^127\.0\.0\.1 $([regex]::Escape($domain))"
@@ -136,8 +137,9 @@ foreach ($domain in $domains) {
     if (-not $hasCommented) { $allDisabled = $false }
 }
 
-# Determine actions and execute
+# Perform toggle operation
 if ($allDisabled) {
+    # Currently disabled - enable all domains
     Write-Host "Current Status: [OFF] All Disabled"
     Write-Host "Action: Enabling..."
     Write-Host ""
@@ -147,7 +149,7 @@ if ($allDisabled) {
         if ($content -match $commentedPattern) {
             $content = $content -replace $commentedPattern, "127.0.0.1 $domain"
         } else {
-            # If not present, add as active
+            # If entry doesn't exist, add it as enabled
             $content += "127.0.0.1 $domain"
         }
     }
@@ -156,6 +158,7 @@ if ($allDisabled) {
     Write-Host "[SUCCESS] $($Environment.ToUpper()) environment is now ENABLED" -ForegroundColor Green
     
 } elseif ($allEnabled) {
+    # Currently enabled - disable all domains
     Write-Host "Current Status: [ON] All Enabled"
     Write-Host "Action: Disabling..."
     Write-Host ""
@@ -169,6 +172,7 @@ if ($allDisabled) {
     Write-Host "[SUCCESS] $($Environment.ToUpper()) environment is now DISABLED" -ForegroundColor Yellow
     
 } else {
+    # Mixed status - enable all domains
     Write-Host "Current Status: [MIXED]"
     Write-Host "Action: Enabling all..."
     Write-Host ""

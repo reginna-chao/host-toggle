@@ -1,2 +1,15 @@
+# Environment configuration (contains sensitive domain information)
 .env
+
+# Keep the example file for reference
 !.env.example
+
+# macOS
+.DS_Store
+
+# Windows
+Thumbs.db
+desktop.ini
+
+# Backup files
+*.bak
